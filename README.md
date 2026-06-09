@@ -142,6 +142,35 @@ ES5 风格 JS、无构建工具、无依赖、无 npm —— 保持单文件可�
 
 ---
 
+## 贡献(欢迎用 AI 工具)
+
+本项目本身就是为「让 AI 读懂蓝图」而生,因此**强烈推荐用 [Claude Code](https://claude.com/claude-code) 等 AI 编程工具来参与开发**。仓库里的 [`CLAUDE.md`](CLAUDE.md) 已经写好了完整的架构说明、构建命令、回归测试方法和「加新节点支持的步骤」—— AI 工具读完即可直接上手:
+
+- 把核心引擎逻辑、流水线分段、`FULL_TO_SHORT` 映射表等关键约定喂给 AI,改动会更贴合现有风格。
+- 改完 `translator.js` 记得让 AI 一并**重建 `index.html`** 并对 `sample/` 样例跑回归(详见 `CLAUDE.md`)。
+- 不限于 Claude:Cursor、Copilot、Codex 等同样适用,`CLAUDE.md` 对所有 AI 助手都是有效的上下文。
+
+### 把 Claude 标记为贡献者
+
+GitHub 会识别 commit message 末尾的 **`Co-Authored-By:` trailer** 并把对应身份算作该提交的共同作者(co-author),头像会显示在提交和 PR 上。让 AI 协作的提交带上这一行即可:
+
+```text
+你的提交说明
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+```
+
+要点:
+
+- `Co-Authored-By:` 必须在 commit message **正文最后**,且**前面空一行**。
+- 邮箱要和该贡献者的 GitHub 账号匹配才会关联到头像;Claude 用官方的 `noreply@anthropic.com`。
+- 可以叠加多个 `Co-Authored-By:` 行(多个协作者 / 多个 AI 工具)。
+- Claude Code 默认就会在它生成的提交里自动追加这一行,无需手动添加。
+
+> 也欢迎直接提 Issue / PR 反馈导出格式新增的节点类型、翻译不合理的地方,或贴上你的蓝图导出样例。
+
+---
+
 ## 许可证
 
 本项目基于 [MIT License](LICENSE) 开源。
