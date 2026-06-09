@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>蓝图节点 → 代码翻译器 · Blueprint → Code</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #0d1117; --border: #30363d;
+    --fg: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --accent2: #1f6feb;
+    --good: #3fb950; --warn: #d29922; --kw: #ff7b72; --str: #a5d6ff; --com: #8b949e;
+    --num: #79c0ff; --fn: #d2a8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font: 14px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header {
+    padding: 12px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  header .spacer { flex: 1; }
+  .btn {
+    background: var(--panel); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.1); color: #fff; }
+  main { flex: 1; display: flex; min-height: 0; }
+  .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .left { width: 42%; border-right: 1px solid var(--border); }
+  .right { flex: 1; }
+  .pane-head {
+    padding: 8px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px; min-height: 42px;
+  }
+  .pane-head .title { font-weight: 600; font-size: 13px; }
+  .pane-head .spacer { flex: 1; }
+  textarea {
+    flex: 1; width: 100%; resize: none; border: 0; outline: 0; padding: 14px;
+    background: var(--panel2); color: var(--fg);
+    font-family: "SF Mono", "Consolas", "Menlo", monospace; font-size: 12.5px; line-height: 1.55;
+  }
+  textarea.drag { background: #102a4c; }
+  .dropnote {
+    color: var(--muted); font-size: 12px; padding: 6px 14px; border-top: 1px solid var(--border);
+  }
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    padding: 5px 12px; border-radius: 6px 6px 0 0; cursor: pointer; font-size: 13px;
+    color: var(--muted); border: 1px solid transparent;
+  }
+  .tab.active { color: var(--fg); background: var(--panel); border-color: var(--border); border-bottom-color: var(--panel); }
+  .codewrap { flex: 1; overflow: auto; background: var(--panel2); }
+  pre { margin: 0; padding: 14px; font-family: "SF Mono", "Consolas", "Menlo", monospace; font-size: 12.5px; line-height: 1.6; tab-size: 4; }
+  pre code { white-space: pre; }
+  .empty { color: var(--muted); padding: 24px; }
+  /* token colors */
+  .t-kw { color: var(--kw); }
+  .t-str { color: var(--str); }
+  .t-com { color: var(--com); font-style: italic; }
+  .t-num { color: var(--num); }
+  .t-fn { color: var(--fn); }
+  .t-type { color: #7ee787; }
+  /* structure view */
+  .struct { padding: 14px; }
+  .struct h3 { margin: 14px 0 6px; font-size: 13px; color: var(--accent); }
+  .struct .row { font-family: "SF Mono", Consolas, monospace; font-size: 12.5px; color: var(--fg); }
+  .struct .muted { color: var(--muted); }
+  .chip { display:inline-block; background: var(--panel); border:1px solid var(--border); border-radius: 10px; padding: 1px 8px; font-size: 11px; color: var(--muted); margin-left: 6px;}
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: var(--good); color: #07140a; padding: 8px 16px; border-radius: 6px;
+    font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>蓝图节点 → 代码翻译器</h1>
+  <span class="sub">BlueprintExporter 导出文本 → JavaScript / TypeScript / C++（侧重逻辑可读性）</span>
+  <span class="spacer"></span>
+  <button class="btn" id="loadSample">载入示例结构</button>
+  <button class="btn" id="openFile">打开 .txt 文件</button>
+  <input type="file" id="fileInput" accept=".txt,text/plain" style="display:none">
+</header>
+<main>
+  <section class="pane left">
+    <div class="pane-head">
+      <span class="title">导出节点文本</span>
+      <span class="spacer"></span>
+      <button class="btn" id="clearBtn">清空</button>
+    </div>
+    <textarea id="input" placeholder="把 BlueprintExporter 导出的 .txt 内容粘贴到这里，或直接把文件拖进来…"></textarea>
+    <div class="dropnote" id="dropnote">提示：可将 .txt 文件拖拽到左侧文本框。</div>
+  </section>
+  <section class="pane right">
+    <div class="pane-head">
+      <div class="tabs" id="tabs">
+        <div class="tab active" data-lang="js">JavaScript</div>
+        <div class="tab" data-lang="ts">TypeScript</div>
+        <div class="tab" data-lang="cpp">C++</div>
+        <div class="tab" data-lang="struct">结构</div>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn" id="copyBtn">复制</button>
+      <button class="btn" id="downloadBtn">下载</button>
+    </div>
+    <div class="codewrap" id="output">
+      <div class="empty">解析结果将显示在这里。</div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+//__TRANSLATOR_CORE__
+</script>
+<script>
+(function () {
+  'use strict';
+  var input = document.getElementById('input');
+  var output = document.getElementById('output');
+  var tabs = document.getElementById('tabs');
+  var toast = document.getElementById('toast');
+  var curLang = 'js';
+  var lastText = '';
+
+  var EXT = { js: 'js', ts: 'ts', cpp: 'h' };
+
+  function showToast(msg) {
+    toast.textContent = msg; toast.classList.add('show');
+    setTimeout(function () { toast.classList.remove('show'); }, 1400);
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // Lightweight syntax highlight. Single-pass alternation so inserted <span>
+  // markup is never re-scanned (otherwise the `class` keyword would match the
+  // class="..." attribute of an already-inserted span and corrupt the HTML).
+  var HL = /("[^"]*")|\b(\d+(?:\.\d+)?)\b|\b(class|extends|public|const|let|auto|for|of|if|else|switch|case|default|break|return|void|new|super|this|int32|uint8|float|double|bool|FString|FName|FText|FVector|FRotator|FTransform|TArray|UCLASS|UPROPERTY|UFUNCTION|GENERATED_BODY|number|string|boolean|any)\b/g;
+
+  function highlight(code) {
+    var lines = code.split('\n').map(function (line) {
+      var commentIdx = line.indexOf('//');
+      var codePart = line, comment = '';
+      if (commentIdx >= 0) { codePart = line.slice(0, commentIdx); comment = line.slice(commentIdx); }
+      var html = escapeHtml(codePart).replace(HL, function (m, str, num, kw) {
+        if (str != null) return '<span class="t-str">' + str + '</span>';
+        if (num != null) return '<span class="t-num">' + num + '</span>';
+        if (kw != null) return '<span class="t-kw">' + kw + '</span>';
+        return m;
+      });
+      if (comment) html += '<span class="t-com">' + escapeHtml(comment) + '</span>';
+      return html;
+    });
+    return lines.join('\n');
+  }
+
+  function renderStructure(text) {
+    var bp;
+    try { bp = window.BPTranslator.parse(text); } catch (e) { return '<div class="empty">解析失败：' + escapeHtml(String(e)) + '</div>'; }
+    var h = ['<div class="struct">'];
+    h.push('<h3>Blueprint</h3>');
+    h.push('<div class="row">' + escapeHtml(bp.name) + ' <span class="muted">: ' + escapeHtml(bp.parent) + '</span></div>');
+    h.push('<h3>变量 Variables <span class="chip">' + bp.variables.length + '</span></h3>');
+    bp.variables.forEach(function (v) {
+      h.push('<div class="row">' + escapeHtml(v.name) + ' <span class="muted">: ' + escapeHtml(v.type) + (v.def != null ? ' = ' + escapeHtml(v.def) : '') + '</span></div>');
+    });
+    h.push('<h3>图 Graphs <span class="chip">' + bp.graphs.length + '</span></h3>');
+    bp.graphs.forEach(function (g) {
+      h.push('<div class="row">' + escapeHtml(g.name) + (g.isFunction ? ' <span class="chip">function</span>' : ' <span class="chip">event graph</span>') + ' <span class="muted">' + g.nodes.length + ' nodes</span></div>');
+    });
+    h.push('</div>');
+    return h.join('\n');
+  }
+
+  function render() {
+    var text = input.value;
+    lastText = text;
+    if (!text.trim()) {
+      output.innerHTML = '<div class="empty">解析结果将显示在这里。</div>';
+      return;
+    }
+    if (curLang === 'struct') {
+      output.innerHTML = renderStructure(text);
+      return;
+    }
+    var code;
+    try {
+      code = window.BPTranslator.generate(text, curLang);
+    } catch (e) {
+      output.innerHTML = '<div class="empty">生成失败：' + escapeHtml(String(e && e.stack || e)) + '</div>';
+      return;
+    }
+    output.innerHTML = '<pre><code>' + highlight(code) + '</code></pre>';
+  }
+
+  var debounceTimer = null;
+  input.addEventListener('input', function () {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(render, 200);
+  });
+
+  tabs.addEventListener('click', function (e) {
+    var tab = e.target.closest('.tab');
+    if (!tab) return;
+    Array.prototype.forEach.call(tabs.querySelectorAll('.tab'), function (t) { t.classList.remove('active'); });
+    tab.classList.add('active');
+    curLang = tab.getAttribute('data-lang');
+    render();
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    var pre = output.querySelector('pre');
+    var txt = pre ? pre.innerText : output.innerText;
+    navigator.clipboard.writeText(txt).then(function () { showToast('已复制'); }, function () { showToast('复制失败'); });
+  });
+
+  document.getElementById('downloadBtn').addEventListener('click', function () {
+    if (!lastText.trim()) { showToast('没有内容'); return; }
+    var name = 'output';
+    try { name = window.BPTranslator.parse(lastText).name || 'output'; } catch (e) {}
+    var ext = EXT[curLang] || 'txt';
+    var content;
+    if (curLang === 'struct') { content = output.innerText; ext = 'txt'; }
+    else content = window.BPTranslator.generate(lastText, curLang);
+    var blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name + '.' + ext;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function () { input.value = ''; render(); });
+
+  document.getElementById('openFile').addEventListener('click', function () { document.getElementById('fileInput').click(); });
+  document.getElementById('fileInput').addEventListener('change', function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { input.value = r.result; render(); showToast('已载入 ' + f.name); };
+    r.readAsText(f, 'utf-8');
+  });
+
+  // Drag & drop a file onto the textarea
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    input.addEventListener(ev, function (e) { e.preventDefault(); input.classList.add('drag'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    input.addEventListener(ev, function (e) { e.preventDefault(); input.classList.remove('drag'); });
+  });
+  input.addEventListener('drop', function (e) {
+    var f = e.dataTransfer.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { input.value = r.result; render(); showToast('已载入 ' + f.name); };
+    r.readAsText(f, 'utf-8');
+  });
+
+  // A tiny built-in sample so users can see the format immediately.
+  var SAMPLE = [
+    '=== Blueprint: MyActor (Parent: Actor) ===',
+    '',
+    '=== Variables ===',
+    '  health : int = 100',
+    '  targetList : Array<Actor>',
+    '',
+    '--- Graph: EventGraph ---',
+    '',
+    '[ReceiveBeginPlay] (Event_0)',
+    '  (Override)',
+    '  → then (exec) -> K2Node_CallFunction_0.execute',
+    '[KismetSystemLibrary::PrintString] (CallFunc_0)',
+    '  ← In String = Hello World',
+    '  ← Print to Screen = true',
+    '',
+    '=== Execution Flow ===',
+    '  ReceiveBeginPlay --> KismetSystemLibrary::PrintString'
+  ].join('\n');
+
+  document.getElementById('loadSample').addEventListener('click', function () {
+    input.value = SAMPLE; render(); showToast('已载入示例');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

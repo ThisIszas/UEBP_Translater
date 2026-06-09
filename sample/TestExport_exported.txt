@@ -1,0 +1,63 @@
+=== Blueprint: TestExport (Parent: Actor) ===
+
+=== Variables ===
+  num1 : int
+  num2 : int
+
+--- Graph: EventGraph ---
+
+[ReceiveBeginPlay] (Event_0)
+  (Override)
+  → then (exec) -> K2Node_CallFunction_0.execute
+[ReceiveActorBeginOverlap] (Event_1)
+  (Override)
+[ReceiveTick] (Event_2)
+  (Override)
+[calcResult] (CallFunc_0)
+  → then (exec) -> K2Node_CallFunction_1.execute
+  ← Target (self)
+  ← Num 1 -> K2Node_VariableGet_0.Num 1
+  ← Num 2 -> K2Node_VariableGet_1.Num 2
+  → Result -> K2Node_CallFunction_2.Value
+[KismetSystemLibrary::PrintText] (CallFunc_1)
+  ← In Text -> K2Node_CallFunction_2.Return Value
+  ← Print to Screen = true
+  ← Print to Log = true
+  ← Text Color (LinearColor) = (R=0.000000,G=0.660000,B=1.000000,A=1.000000)
+  ← Duration = 2.000000
+  ← Key
+[KismetTextLibrary::Conv_IntToText] (CallFunc_2)
+  ← Value -> K2Node_CallFunction_0.Result
+  ← Always Sign
+  ← Use Grouping = true
+  ← Minimum Integral Digits = 1
+  ← Maximum Integral Digits = 324
+  → Return Value -> K2Node_CallFunction_1.In Text
+[Get: num1] (VarGet_0)
+  → Num 1 -> K2Node_CallFunction_0.Num 1
+[Get: num2] (VarGet_1)
+  → Num 2 -> K2Node_CallFunction_0.Num 2
+
+=== Execution Flow ===
+  ReceiveBeginPlay --> calcResult
+  calcResult --> KismetSystemLibrary::PrintText
+
+--- Graph: UserConstructionScript (Function) ---
+
+[FUNC_ENTRY] (FuncEntry_0)
+
+--- Graph: calcResult (Function) ---
+
+[FUNC_ENTRY] (FuncEntry_0)
+  → then (exec) -> K2Node_FunctionResult_0.execute
+  → Num 1 -> K2Node_PromotableOperator_0.A
+  → Num 2 -> K2Node_PromotableOperator_0.B
+[FUNC_RESULT] (FuncResult_0)
+  ← Result -> K2Node_PromotableOperator_0.Return Value
+[Op: +] (Op_0)
+  ← A -> K2Node_FunctionEntry_0.Num 1
+  ← B -> K2Node_FunctionEntry_0.Num 2
+  → Return Value -> K2Node_FunctionResult_0.Result
+
+=== Execution Flow ===
+  FUNC_ENTRY --> FUNC_RESULT
