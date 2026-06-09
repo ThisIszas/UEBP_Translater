@@ -139,3 +139,11 @@ fs.writeFileSync("index.html",
 ## 约定
 
 ES5 风格 JS、无构建工具、无依赖、无 npm —— 保持单文件可直接 `node` 跑、可直接浏览器打开。
+
+---
+
+## 许可证
+
+本项目基于 [MIT License](LICENSE) 开源。
+
+> 注:输入文本所依赖的 UE 导出插件 [BlueprintExporter](https://github.com/ThisIszas/BlueprintExporter) 为独立项目,其许可证以该仓库为准。
