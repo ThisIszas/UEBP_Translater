@@ -136,6 +136,27 @@ fs.writeFileSync("index.html",
 
 ---
 
+## AI 兜底：翻译不理想时
+
+`translator.js` 覆盖了常见控制流和运算符节点,但蓝图节点种类极多,新类型或复杂宏可能翻译结果不理想(注释标记 `/*?*/`、执行流断裂等)。此时可以让 AI 直接读懂导出文本并生成**可编译**的 C++ 实现:
+
+👉 **使用 [`skills/bp-node-to-cpp`](skills/bp-node-to-cpp/SKILL.md)** —— 一份给 Claude Code 等 AI 工具的技能文件:
+
+- 从 BlueprintExporter 导出的 `.txt` 中提取目标 Graph
+- 沿引脚连线还原执行流(分支/循环/Switch/Cast/Spawn 等)
+- 在代码库里查找真实的 UE C++ API 签名后再落代码
+- 输出落到项目 `.h`/`.cpp` 中,可编译、风格一致
+
+**使用方式(以 Claude Code 为例):**
+
+```
+/skill:bp-node-to-cpp  把 sample/TestExport_exported.txt 的 beginPlay 在 MyActor.cpp 里实现一遍
+```
+
+> 与 `translator.js`「给人读」的定位不同,`bp-node-to-cpp` 以「可编译」为目标,适合需要把蓝图逻辑真正迁移到 C++ 项目的场景。两者互补:先用网页版快速浏览逻辑,再用 AI 技能落地到工程。
+
+---
+
 ## 约定
 
 ES5 风格 JS、无构建工具、无依赖、无 npm —— 保持单文件可直接 `node` 跑、可直接浏览器打开。
